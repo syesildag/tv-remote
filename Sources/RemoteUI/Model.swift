@@ -38,6 +38,8 @@ public final class Model {
     var shortcuts: [Shortcut] { didSet { save(shortcuts, "shortcuts") } }
     /// The arrow ring instead of the touchpad.
     var showsArrows: Bool { didSet { settings.set(showsArrows, forKey: "arrows"); checkTrackpad() } }
+    /// Fingers that move up on the trackpad go down on the TV, like a page that is pushed up.
+    var reversesUpDown: Bool { didSet { settings.set(reversesUpDown, forKey: "reverseUpDown"); gestures.reversesUpDown = reversesUpDown } }
     var staysOnTop: Bool { didSet { settings.set(staysOnTop, forKey: "onTop") } }
     var usesHotKey: Bool { didSet { settings.set(usesHotKey, forKey: "hotKey") } }
     /// The text box has the keyboard. Keys that were held for the TV are let go, because they mean something else now.
@@ -70,8 +72,10 @@ public final class Model {
         tvs = Self.load("tvs", settings) ?? []
         shortcuts = Self.load("shortcuts", settings) ?? Shortcut.usual
         showsArrows = settings.bool(forKey: "arrows")
+        reversesUpDown = settings.bool(forKey: "reverseUpDown")
         staysOnTop = settings.object(forKey: "onTop") as? Bool ?? true
         usesHotKey = settings.object(forKey: "hotKey") as? Bool ?? true
+        gestures.reversesUpDown = reversesUpDown
         session.onChanged = { [weak self] tv in
             guard let self, let i = tvs.firstIndex(where: { $0.id == tv.id }) else { return }
             tvs[i] = tv
@@ -153,7 +157,7 @@ public final class Model {
         }
     }
 
-    private func startPairing(_ name: String, find: @escaping () async throws -> SavedTV) {
+    func startPairing(_ name: String, find: @escaping () async throws -> SavedTV) {
         stopPairing()
         pairingStep = .starting(name)
         pairingTask = Task {

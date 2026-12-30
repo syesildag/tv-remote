@@ -358,7 +358,7 @@ final class TestPanel: Panel {
         try await until { !self.log.isEmpty }
         try await Task.sleep(for: .milliseconds(300))
         #expect(log == ["right short"])
-        pad.scrollWheel(with: scroll(0, 40, natural: false))
+        pad.scrollWheel(with: scroll(0, 40, phase: 1, natural: false))
         try await until { self.log.count == 2 }
         #expect(log.last == "up short", "without natural scrolling the content moves the other way")
     }
@@ -381,17 +381,48 @@ final class TestPanel: Panel {
         #expect(log == ["down short", "ok short", "back short"])
     }
 
-    @Test func aQuickFingerHoldsTheArrowInSalon() async throws {
+    @Test func upAndDownCanBeReversed() async throws {
+        model.reversesUpDown = true
+        let pad = PadView(model)
+        _ = pad.take(mouse(.mouseMoved, 0, 30))
+        try await until { self.log.count == 1 }
+        try await Task.sleep(for: .milliseconds(300)) // The next one is a new swipe.
+        pad.scrollWheel(with: scroll(0, -40, phase: 1))
+        try await until { self.log.count == 2 }
+        try await Task.sleep(for: .milliseconds(300))
+        pad.scrollWheel(with: scroll(40, 0, phase: 1))
+        try await until { self.log.count == 3 }
+        #expect(log == ["up short", "down short", "right short"], "left and right stay as they are")
+        tap(126)
+        try await until { self.log.count == 4 }
+        #expect(log.last == "up short", "the arrow keys too")
+        #expect(try Model(folder: folder, settings: settings).gestures.reversesUpDown, "remembered")
+    }
+
+    @Test func thePointerInSalonFollowsTheFinger() async throws {
         tv.show(app: "fr.salon.tv")
         try await until { self.model.session.app == "fr.salon.tv" }
         let pad = PadView(model)
-        for _ in 0..<12 {
-            _ = pad.take(mouse(.mouseMoved, 12, 0))
-            try await Task.sleep(for: .milliseconds(10))
+        for _ in 0..<20 {
+            _ = pad.take(mouse(.mouseMoved, 14, 7))
+            try await Task.sleep(for: .milliseconds(5))
         }
-        try await until { self.log.contains("right up") } // The finger rests.
-        #expect(log.filter { $0 == "right down" }.count == 1)
-        #expect(log.last == "right up")
+        try await until { self.log.count >= 60 }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(log.filter { $0 == "right short" }.count == 40)
+        #expect(log.filter { $0 == "down short" }.count == 20)
+    }
+
+    @Test func aClickDoesNotMoveThePointer() async throws {
+        tv.show(app: "fr.salon.tv")
+        try await until { self.model.session.app == "fr.salon.tv" }
+        let pad = PadView(model)
+        _ = pad.take(mouse(.leftMouseDown))
+        _ = pad.take(mouse(.leftMouseDragged, 5, 6)) // The finger slips.
+        _ = pad.take(mouse(.leftMouseUp))
+        _ = pad.take(mouse(.mouseMoved, 7, 0))
+        try await until { self.log.count >= 2 }
+        #expect(log == ["ok short", "right short"])
     }
 
     @Test func typing() async throws {
@@ -512,6 +543,21 @@ final class TestPanel: Panel {
         model.staysOnTop = false
         let next = try Model(folder: folder, settings: settings)
         #expect(next.shortcuts == model.shortcuts && next.showsArrows && !next.staysOnTop && next.usesHotKey)
+    }
+
+    /// The guide calls everything as the app does, in both languages, and its pictures and links are there.
+    @Test func theGuideFitsTheApp() throws {
+        let resources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Resources")
+        let table = try #require(NSDictionary(contentsOf: resources.appending(path: "fr.lproj/Localizable.strings")) as? [String: String])
+        for (language, names) in [("en", Set(table.keys)), ("fr", Set(table.values))] {
+            let folder = resources.appending(path: "\(language).lproj")
+            let guide = try String(contentsOf: folder.appending(path: "Guide.html"), encoding: .utf8)
+            let used = guide.matches(of: /<b class="ui">(.+?)<\/b>/).map { String($0.1) }
+            #expect(used.count > 6)
+            for name in used { #expect(names.contains(name), "not in the app: \(name)") }
+            for picture in guide.matches(of: /src="(.+?)"/) { #expect(FileManager.default.fileExists(atPath: folder.appending(path: String(picture.1)).path)) }
+            for link in guide.matches(of: /href="#(.+?)"/) { #expect(guide.contains("id=\"\(link.1)\"")) }
+        }
     }
 
     /// Every text of the code has a French one, and no French text is left over.

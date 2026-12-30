@@ -11,27 +11,50 @@ final class PadGestures {
     private let session: Session
     private var swipe = Swipe()
     private var held: Set<Direction> = []
-    private var rest: Task<Void, Never>?
-    /// Told about every arrow, to show it.
+    private var ticking: Task<Void, Never>?
+    private var lastShown = (direction: Direction.up, time: 0.0)
+    /// How far the finger has slipped since the trackpad was pressed.
+    private var slip: Double?
+    var reversesUpDown = false
+    /// Told about the arrows, to show them.
     var onMove: ((Direction) -> Void)?
 
     init(_ session: Session) { self.session = session }
 
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    func begin() { swipe.begin() }
+
     func move(_ dx: Double, _ dy: Double) {
         guard dx != 0 || dy != 0 else { return }
+        if let slipped = slip { // Pressing always moves the finger a little, and the click would miss.
+            slip = slipped + abs(dx) + abs(dy)
+            guard slipped > 16 else { return }
+        }
         swipe.style = Self.pointerApps.contains(session.app) ? .pointer : .steps
-        send(swipe.move(dx, dy, at: ProcessInfo.processInfo.systemUptime))
-        guard !held.isEmpty else { return }
-        rest?.cancel()
-        rest = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(Swipe.stillAfter + 0.01))) != nil, let self else { return }
-            send(swipe.rest(at: ProcessInfo.processInfo.systemUptime))
+        send(swipe.move(dx, reversesUpDown ? -dy : dy, at: now))
+        guard ticking == nil, swipe.isBusy else { return }
+        ticking = Task { [weak self] in
+            while (try? await Task.sleep(for: .seconds(Swipe.pause))) != nil, let self {
+                send(swipe.tick(at: now))
+                guard swipe.isBusy else { ticking = nil; return }
+            }
         }
     }
 
+    /// The fingers have left the trackpad.
+    func lift() { send(swipe.letGo()) }
+
+    /// The trackpad is pressed: the pointer stays where it is seen.
+    func press() { send(swipe.stop()); slip = 0 }
+    func release() { slip = nil }
+
+    /// Stops at once, for when the panel closes or loses the keyboard.
     func end() {
-        rest?.cancel()
-        send(swipe.letGo())
+        ticking?.cancel()
+        ticking = nil
+        slip = nil
+        send(swipe.stop())
     }
 
     private func send(_ outputs: [Swipe.Output]) {
@@ -39,13 +62,20 @@ final class PadGestures {
             switch output {
             case .step(let direction):
                 session.press(direction.key)
-                onMove?(direction)
+                show(direction)
             case .hold(let now):
                 for direction in held.subtracting(now) { session.release(direction.key) }
-                for direction in now.subtracting(held) { session.hold(direction.key); onMove?(direction) }
+                for direction in now.subtracting(held) { session.hold(direction.key); show(direction) }
                 held = now
             }
         }
+    }
+
+    /// Not more often than the eye can see.
+    private func show(_ direction: Direction) {
+        guard direction != lastShown.direction || now - lastShown.time > 0.12 else { return }
+        lastShown = (direction, now)
+        onMove?(direction)
     }
 }
 
@@ -109,7 +139,8 @@ final class PadView: NSView {
     private func scroll(_ event: NSEvent) {
         // After the fingers have left, macOS goes on scrolling for a while. The TV should not.
         guard event.momentumPhase.isEmpty else { return }
-        if event.phase.contains(.ended) || event.phase.contains(.cancelled) { return model.gestures.end() }
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) { return model.gestures.lift() }
+        if event.phase.contains(.began) { model.gestures.begin() }
         // "Natural" scrolling follows the fingers; otherwise it is the other way round.
         let sign = event.isDirectionInvertedFromDevice ? 1.0 : -1.0
         let scale = event.hasPreciseScrollingDeltas ? 1.0 : 30.0 // A mouse wheel counts lines.
@@ -156,10 +187,10 @@ final class PadView: NSView {
         switch event.type {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged: model.gestures.move(event.deltaX, event.deltaY)
         case .scrollWheel: scroll(event)
-        case .leftMouseDown: model.presser.press(.ok)
-        case .leftMouseUp: model.presser.release(.ok)
-        case .rightMouseDown: model.presser.press(.back)
-        case .rightMouseUp: model.presser.release(.back)
+        case .leftMouseDown: model.gestures.press(); model.presser.press(.ok)
+        case .leftMouseUp: model.gestures.release(); model.presser.release(.ok)
+        case .rightMouseDown: model.gestures.press(); model.presser.press(.back)
+        case .rightMouseUp: model.gestures.release(); model.presser.release(.back)
         case .flagsChanged:
             if event.modifierFlags.contains(.command) { model.useTrackpad(false) }
             return false

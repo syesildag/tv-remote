@@ -72,9 +72,11 @@ private struct Header: View {
             .accessibilityValue(Text(state.1))
             Spacer()
             Menu {
+                Button("User guide") { Guide.show() }
                 Button("Keyboard and trackpad") { model.screen = .help }
                 Button("Edit shortcuts…") { model.screen = .shortcuts }
                 Divider()
+                Toggle("Reverse up and down on the trackpad", isOn: $model.reversesUpDown)
                 Toggle("Always on top", isOn: $model.staysOnTop)
                 Toggle("Open with ⌃⌥R", isOn: $model.usesHotKey)
                 Toggle("Open at login", isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))

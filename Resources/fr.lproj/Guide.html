@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Salon Remote : mode d’emploi</title>
+<style>
+  :root { color-scheme: dark; --key: #242833; --amber: #ffb347; --quiet: #a0a8b8; }
+  body { margin: 0 auto; max-width: 660px; padding: 28px 32px 60px; background: #101218; color: #f0f2f7; font: 15px/1.6 -apple-system, sans-serif; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 42px 0 8px; }
+  .lead { color: var(--quiet); font-size: 17px; margin-top: 0; }
+  a { color: var(--amber); }
+  nav { background: var(--key); border-radius: 12px; padding: 12px 18px; margin: 22px 0; columns: 2; }
+  nav a { display: block; text-decoration: none; }
+  li { margin: 5px 0; }
+  kbd { font: 600 13px -apple-system, sans-serif; background: var(--key); border-radius: 6px; padding: 2px 8px; color: var(--amber); white-space: nowrap; }
+  b { color: #fff; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--key); vertical-align: top; }
+  td:first-child { width: 34%; }
+  .pictures { display: flex; gap: 16px; align-items: flex-start; margin: 16px 0; }
+  .pictures img { width: 100%; min-width: 0; flex: 1; border-radius: 12px; border: 1px solid var(--key); }
+</style>
+<h1>Salon Remote</h1>
+<p class="lead">Le clavier et le trackpad de votre Mac deviennent la télécommande de votre télé.</p>
+<nav>
+  <a href="#start">Connecter la télé</a>
+  <a href="#panel">Le panneau</a>
+  <a href="#keyboard">Clavier</a>
+  <a href="#trackpad">Trackpad</a>
+  <a href="#type">Écrire et rechercher</a>
+  <a href="#links">Liens et raccourcis</a>
+  <a href="#settings">Réglages</a>
+  <a href="#problems">En cas de problème</a>
+</nav>
+
+<h2 id="start">Connecter la télé</h2>
+<ol>
+  <li>Allumez la télé. Elle doit être sur le même réseau que le Mac.</li>
+  <li>Si macOS vous pose une question sur le <b>réseau local</b>, autorisez-le. L’app en a besoin pour joindre la télé.</li>
+  <li>Cliquez sur votre télé dans la liste.</li>
+  <li>La télé affiche un code de 6 caractères. Tapez-le sur le Mac.</li>
+</ol>
+<p>C’est à faire une seule fois. Ensuite, l’app se connecte toute seule.</p>
+<div class="pictures"><img src="guide-choose.png" alt="Le choix de la télé"><img src="guide-code.png" alt="La saisie du code"></div>
+
+<h2 id="panel">Le panneau</h2>
+<p>Appuyez sur <kbd>⌃⌥R</kbd> (Contrôle, Option et R) dans n’importe quelle app pour ouvrir ou fermer le panneau, ou cliquez sur la télécommande dans la barre des menus.</p>
+<div class="pictures"><img src="guide-touchpad.png" alt="Le pavé tactile"><img src="guide-arrows.png" alt="Les flèches"></div>
+<ul>
+  <li>Le point à côté du nom de la télé est vert quand elle est connectée.</li>
+  <li>Le petit bouton dans le coin du pavé tactile passe du pavé tactile aux flèches, et inversement.</li>
+  <li>En dessous : retour, écran d’accueil, menu, lecture ou pause, puis le volume. Un clic sur la barre de volume coupe ou remet le son.</li>
+  <li>Le bouton en haut à droite allume ou éteint la télé.</li>
+</ul>
+
+<h2 id="keyboard">Clavier</h2>
+<p>Les touches agissent quand le panneau est la fenêtre active. Sinon, cliquez dessus.</p>
+<table>
+  <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></td><td>Se déplacer. Maintenez la touche pour continuer.</td></tr>
+  <tr><td><kbd>↩</kbd></td><td>OK. Maintenez pour un appui long, qui ouvre un menu dans beaucoup d’applications.</td></tr>
+  <tr><td><kbd>esc</kbd> ou <kbd>⌫</kbd></td><td>Retour</td></tr>
+  <tr><td><kbd>espace</kbd></td><td>Lecture ou pause</td></tr>
+  <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>Reculer, avancer</td></tr>
+  <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>M</kbd></td><td>Plus fort, moins fort, muet</td></tr>
+  <tr><td><kbd>H</kbd> <kbd>O</kbd> <kbd>S</kbd></td><td>Écran d’accueil, menu, réglages de la télé</td></tr>
+  <tr><td><kbd>T</kbd></td><td>Écrire un texte</td></tr>
+  <tr><td><kbd>⌘V</kbd></td><td>Ouvrir sur la télé le lien copié</td></tr>
+  <tr><td><kbd>P</kbd></td><td>Prendre tout le trackpad, ou le rendre</td></tr>
+  <tr><td><kbd>⌘P</kbd></td><td>Allumer ou éteindre la télé</td></tr>
+</table>
+
+<h2 id="trackpad">Trackpad</h2>
+<p><b>À deux doigts :</b> placez le pointeur sur le pavé tactile et glissez. La sélection se déplace sur la télé.</p>
+<p><b>Avec tout le trackpad :</b> cliquez une fois sur le pavé tactile. Le pointeur disparaît et le trackpad commande la télé :</p>
+<ul>
+  <li>glissez un doigt pour vous déplacer,</li>
+  <li>cliquez pour OK, et gardez appuyé pour un appui long,</li>
+  <li>faites un clic droit pour revenir en arrière.</li>
+</ul>
+<p>Appuyez sur <kbd>⌘</kbd> pour récupérer le pointeur.</p>
+<p>Dans les navigateurs qui ont un pointeur sur la télé, comme Salon et TV Bro, vous dirigez ce pointeur. Il va aussi loin que votre doigt. Au bord de l’écran, continuez de pousser pour faire défiler la page.</p>
+<p>Le haut et le bas vous semblent inversés ? Choisissez <b class="ui">Inverser haut et bas sur le trackpad</b> dans le menu <kbd>…</kbd>.</p>
+
+<h2 id="type">Écrire et rechercher</h2>
+<ol>
+  <li>Sélectionnez le champ de recherche sur la télé. La zone de texte en bas du panneau est alors prête.</li>
+  <li>Écrivez sur le Mac et appuyez sur <kbd>↩</kbd> pour envoyer le texte à la télé.</li>
+  <li>Appuyez encore sur <kbd>↩</kbd> pour lancer la recherche.</li>
+</ol>
+<p><kbd>esc</kbd> quitte la zone de texte, et les touches commandent à nouveau la télé. Quand la zone est vide, <kbd>⌫</kbd> efface sur la télé.</p>
+<p>Certaines applications ont leur propre clavier sur la télé et n’acceptent pas de texte. Utilisez alors les flèches.</p>
+
+<h2 id="links">Liens et raccourcis</h2>
+<p>Copiez l’adresse d’une page ou d’une vidéo sur le Mac, cliquez sur le panneau et appuyez sur <kbd>⌘V</kbd>. Elle s’ouvre sur la télé, dans son application s’il y en a une. Vous pouvez aussi écrire une adresse comme <i>arte.tv</i> dans la zone de texte.</p>
+<p>Les boutons au-dessus de la zone de texte sont vos raccourcis. Pour les changer, choisissez <b class="ui">Modifier les raccourcis…</b> dans le menu <kbd>…</kbd>. Un raccourci est une adresse web, ou <i>app:</i> suivi du nom de paquet d’une application, par exemple <i>app:fr.salon.tv</i>.</p>
+
+<h2 id="settings">Réglages</h2>
+<p>Le menu <kbd>…</kbd> en haut du panneau contient :</p>
+<table>
+  <tr><td><b class="ui">Inverser haut et bas sur le trackpad</b></td><td>Les doigts qui montent font descendre sur la télé.</td></tr>
+  <tr><td><b class="ui">Toujours au premier plan</b></td><td>Le panneau reste au-dessus des autres fenêtres.</td></tr>
+  <tr><td><b class="ui">Ouvrir avec ⌃⌥R</b></td><td>Désactivez-le si une autre app utilise ces touches.</td></tr>
+  <tr><td><b class="ui">Ouvrir à l’ouverture de session</b></td><td>L’app démarre avec votre Mac.</td></tr>
+</table>
+<p>Vous avez plusieurs télés ? Cliquez sur le nom de la télé en haut, puis sur <b class="ui">Ajouter un téléviseur…</b>. Le même menu permet de changer de télé et d’en oublier une.</p>
+
+<h2 id="problems">En cas de problème</h2>
+<table>
+  <tr><td>La télé n’est pas dans la liste</td><td>Vérifiez qu’elle est allumée et sur le même réseau. Si elle n’apparaît toujours pas, entrez son adresse IP. Vous la trouverez dans les réglages réseau de la télé.</td></tr>
+  <tr><td>« macOS interdit le réseau local à cette app »</td><td>Ouvrez Réglages Système, Confidentialité et sécurité, Réseau local, et activez Salon Remote.</td></tr>
+  <tr><td>« La télé ne connaît plus ce Mac »</td><td>Cliquez sur <b class="ui">Associer à nouveau</b> et entrez le nouveau code.</td></tr>
+  <tr><td>Le pointeur a disparu</td><td>Appuyez sur <kbd>⌘</kbd>.</td></tr>
+  <tr><td>Les touches ne font rien</td><td>Cliquez sur le panneau. Si la zone de texte en bas a un cadre orange, appuyez d’abord sur <kbd>esc</kbd>.</td></tr>
+  <tr><td>La télé ne s’allume pas</td><td>Certaines télés quittent le réseau quand elles sont éteintes. Utilisez alors leur télécommande.</td></tr>
+</table>
+</html>

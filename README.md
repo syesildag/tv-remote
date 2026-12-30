@@ -6,14 +6,12 @@ Control an Android TV or Google TV from your Mac, with the keyboard and the trac
 
 - Uses the remote control service that is already in the TV. No app on the TV, no developer options.
 - A small panel that stays on top. Open it from the menu bar or with ⌃⌥R.
-- Native Swift, a download of less than 1 MB, no third-party code, no accounts, no tracking. It talks only to your TV.
-- English and French.
-
-> **Status:** version 1.0 is a pre-release. It passes all its tests against a simulated TV, but it has not been tested on a real one yet.
+- Native Swift, a download of about 1 MB, no third-party code, no accounts, no tracking. It talks only to your TV.
+- English and French, with a user guide in the **…** menu.
 
 ## Install
 
-1. Download `salon-remote-1.0.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
+1. Download `salon-remote-1.1.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
 2. Open it. macOS will refuse the first time, because the app is not registered with Apple (that needs a paid account).
    Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 3. Allow access to the **local network** when macOS asks. Without it the app cannot reach the TV.
@@ -45,8 +43,9 @@ The shortcuts in the panel open web pages or apps. For an app, write `app:` and 
 
 - **Two fingers** over the touchpad move the selection on the TV.
 - **A click** on the touchpad gives the whole trackpad to the TV: slide to move, click for OK, right-click for Back. Press **⌘** to get the pointer back.
+- Up and down feel the wrong way round? Choose **Reverse up and down on the trackpad** in the **…** menu.
 
-The remote control service of Android TV knows keys, not a mouse, so movements become arrow keys. In browsers with their own pointer, such as [Salon](https://github.com/syesildag/tv-browser) and TV Bro, you steer that pointer.
+The remote control service of Android TV knows keys, not a mouse, so movements become arrow keys. In browsers with their own pointer, such as [Salon](https://github.com/syesildag/tv-browser) and TV Bro, you steer that pointer: it goes as far as your finger does. Keep pushing at the edge to scroll.
 
 ## Limits
 

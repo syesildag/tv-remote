@@ -37,10 +37,8 @@ let panel = Panel(model)
 }
 
 try await shot("choose")
-model.pair(host: "127.0.0.1:\(tv.port)")
-try await wait { tv.code != nil && model.pairingStep == .code("127.0.0.1", wrong: false) }
-model.enter(code: tv.code!.first == "0" ? "111111" : "000000")
-try await wait { model.pairingStep == .code("127.0.0.1", wrong: true) }
+model.startPairing("Living room") { SavedTV(name: "Living room", address: tv.address, service: nil, pin: Data()) }
+try await wait { tv.code != nil && model.pairingStep == .code("Living room", wrong: false) }
 try await shot("code")
 model.enter(code: tv.code!)
 try await wait { model.session.status == .connected && model.session.volume != nil }

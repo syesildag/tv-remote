@@ -17,7 +17,8 @@ public struct Swipe: Sendable {
     public enum Style: Sendable {
         /// Menus: every bit of the way is one step.
         case steps
-        /// Apps with a pointer: a quick finger holds the arrow down, a slow one moves in small steps.
+        /// Apps with a pointer. One short press moves it by a fixed distance, so a distance of the finger becomes a number of
+        /// presses. That is exact, whatever the network does; a held arrow would start slowly and stop too late.
         case pointer
     }
 
@@ -27,71 +28,134 @@ public struct Swipe: Sendable {
         case hold(Set<Direction>)
     }
 
-    public var style: Style { didSet { if style != oldValue { x = 0; y = 0; recent = [] } } }
-    private var x = 0.0
-    private var y = 0.0
-    private var last = -Double.infinity
+    public var style: Style { didSet { if style != oldValue { begin(); x = Self.width / 2; y = Self.height / 2 } } }
+    /// The way of the finger that has not been turned into presses yet.
+    private var dx = 0.0
+    private var dy = 0.0
+    private var lastMove = -Double.infinity
     private var lastStep = -Double.infinity
-    private var first = true
-    private var recent: [(time: Double, x: Double, y: Double)] = []
+    private var axis: Axis?
+    private var speed = 0.0
     private var held: Set<Direction> = []
+    /// Where the pointer of the TV probably is. It only matters at the edges.
+    private var x = Swipe.width / 2
+    private var y = Swipe.height / 2
+
+    private enum Axis { case across, along }
+    private static let width = 960.0, height = 540.0
+    /// How far Salon's pointer moves with one press, on a screen of 960 × 540. TV Bro is similar.
+    static let press = 7.0
+    /// Often enough to look smooth. A Xiaomi TV kept up with 240 presses a second; this sends 180 at most.
+    public static let pause = 0.0165
+    static let stillAfter = 0.08
 
     public init(style: Style = .steps) { self.style = style }
 
+    /// `tick` has something to do.
+    public var isBusy: Bool { !held.isEmpty || (style == .pointer ? max(abs(dx), abs(dy)) >= Self.press * 0.7 : wantsStep) }
+
+    /// Fingers were put down: what is left of the last movement does not count.
+    public mutating func begin() { dx = 0; dy = 0; axis = nil; speed = 0 }
+
     /// The finger moved by this many points; positive is right and down. [now] is in seconds.
-    public mutating func move(_ dx: Double, _ dy: Double, at now: Double) -> [Output] {
-        if now - last > 0.25 { x = 0; y = 0; first = true; recent = [] }
-        last = now
-        x += dx
-        y += dy
-        return style == .steps ? letGo() + steps(at: now, way: first ? 28 : 46, pause: 0.07) : point(dx, dy, at: now)
+    public mutating func move(_ mx: Double, _ my: Double, at now: Double) -> [Output] {
+        let gap = now - lastMove
+        if gap > 0.35 { begin() }
+        let quick = max(abs(mx), abs(my)) / max(gap, 0.004)
+        speed = gap > 0.1 ? 0 : speed * 0.7 + quick * 0.3
+        lastMove = now
+        // Turning back counts at once. Less than one press is only the rounding, which has to stay.
+        if mx * dx < 0, abs(dx) > Self.press { dx = 0 }
+        if my * dy < 0, abs(dy) > Self.press { dy = 0 }
+        // More than this would still be moving long after the finger.
+        let limit = style == .pointer ? 420.0 : 60.0
+        dx = min(max(dx + mx, -limit), limit)
+        dy = min(max(dy + my, -limit), limit)
+        return tick(at: now)
     }
 
-    /// To be called when the finger may have stopped.
-    public mutating func rest(at now: Double) -> [Output] { now - last >= Self.stillAfter ? letGo() : [] }
-    public static let stillAfter = 0.1
+    /// To be called again and again while `isBusy`.
+    public mutating func tick(at now: Double) -> [Output] {
+        if style == .steps, !held.isEmpty { return letGo() } // The app has changed.
+        guard now - lastStep >= (style == .pointer ? Self.pause * 0.9 : 0.055) else { return [] }
+        return style == .pointer ? point(at: now) : steps(at: now)
+    }
 
+    /// The fingers are gone. The rest of the way is still made, but nothing stays pressed.
     public mutating func letGo() -> [Output] {
-        recent = []
         guard !held.isEmpty else { return [] }
         held = []
         return [.hold([])]
     }
 
-    private mutating func steps(at now: Double, way: Double, pause: Double) -> [Output] {
-        guard max(abs(x), abs(y)) >= way else { return [] }
-        let direction: Direction = abs(x) > abs(y) ? (x > 0 ? .right : .left) : (y > 0 ? .down : .up)
-        guard now - lastStep >= pause else {
-            // Too quick for the TV: forget the rest instead of moving on after the finger has stopped.
-            x = min(max(x, -way), way)
-            y = min(max(y, -way), way)
-            return []
+    /// Nothing may move any more.
+    @discardableResult public mutating func stop() -> [Output] {
+        begin()
+        return letGo()
+    }
+
+    // Menus
+
+    /// The first step comes early. Changing between across and along needs a clear movement, so a crooked swipe stays straight.
+    private var way: Double { axis == nil ? 20 : speed > 900 ? 30 : 44 }
+    private var next: Axis { abs(dx) > abs(dy) ? .across : .along }
+    private var wantsStep: Bool { max(abs(dx), abs(dy)) >= (axis == nil || axis == next ? way : 56) }
+
+    private mutating func steps(at now: Double) -> [Output] {
+        guard wantsStep else { return [] }
+        let way = way, direction: Direction
+        axis = next
+        if axis == .across {
+            direction = dx > 0 ? .right : .left
+            dx -= dx > 0 ? min(way, dx) : max(-way, dx)
+            dy = 0
+        } else {
+            direction = dy > 0 ? .down : .up
+            dy -= dy > 0 ? min(way, dy) : max(-way, dy)
+            dx = 0
         }
-        // A new direction begins from here, so a slightly crooked swipe stays straight.
-        x = 0
-        y = 0
-        first = false
         lastStep = now
         return [.step(direction)]
     }
 
-    private mutating func point(_ dx: Double, _ dy: Double, at now: Double) -> [Output] {
-        recent.append((now, dx, dy))
-        recent.removeAll { now - $0.time > 0.08 }
-        let speedX = recent.reduce(0) { $0 + $1.x } / 0.08
-        let speedY = recent.reduce(0) { $0 + $1.y } / 0.08
-        let speed = (speedX * speedX + speedY * speedY).squareRoot()
-        guard speed >= (held.isEmpty ? 260 : 110) else {
-            let ended = held.isEmpty ? [] : letGo()
-            return ended + steps(at: now, way: 11, pause: 0.03)
+    // Pointer
+
+    private mutating func point(at now: Double) -> [Output] {
+        var outputs: [Output] = []
+        // A held arrow at the edge scrolls the page, for as long as the finger pushes.
+        var pushed: Set<Direction> = [], waits = (x: false, y: false)
+        if now - lastMove < Self.stillAfter {
+            waits = (dx < 0 && x <= 0 || dx > 0 && x >= Self.width, dy < 0 && y <= 0 || dy > 0 && y >= Self.height)
+            if let d = push(dx, x, Self.width, .left, .right) { pushed.insert(d); dx = 0 }
+            if let d = push(dy, y, Self.height, .up, .down) { pushed.insert(d); dy = 0 }
         }
-        x = 0
-        y = 0
-        var now: Set<Direction> = []
-        if abs(speedX) >= speed * 0.38 { now.insert(speedX > 0 ? .right : .left) }
-        if abs(speedY) >= speed * 0.38 { now.insert(speedY > 0 ? .down : .up) }
-        guard now != held else { return [] }
-        held = now
-        return [.hold(now)]
+        if pushed != held {
+            held = pushed
+            outputs.append(.hold(pushed))
+        }
+        // The longer way first, which draws a straight line.
+        for _ in 0..<(max(abs(dx), abs(dy)) > 60 ? 3 : 2) {
+            let wayX = waits.x ? 0 : abs(dx), wayY = waits.y ? 0 : abs(dy)
+            guard max(wayX, wayY) >= Self.press * 0.7 else { break }
+            if wayX > wayY {
+                let one = dx > 0 ? Self.press : -Self.press
+                dx -= one
+                x = min(max(x + one, 0), Self.width)
+                outputs.append(.step(one > 0 ? .right : .left))
+            } else {
+                let one = dy > 0 ? Self.press : -Self.press
+                dy -= one
+                y = min(max(y + one, 0), Self.height)
+                outputs.append(.step(one > 0 ? .down : .up))
+            }
+        }
+        if !outputs.isEmpty { lastStep = now }
+        return outputs
+    }
+
+    private func push(_ way: Double, _ place: Double, _ end: Double, _ back: Direction, _ on: Direction) -> Direction? {
+        if place <= 0, way < 0 || way == 0 && held.contains(back) { return way < -12 || held.contains(back) ? back : nil }
+        if place >= end, way > 0 || way == 0 && held.contains(on) { return way > 12 || held.contains(on) ? on : nil }
+        return nil
     }
 }

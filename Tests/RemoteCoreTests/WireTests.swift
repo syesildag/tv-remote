@@ -107,10 +107,17 @@ import FakeTV
 }
 
 @Suite struct SwipeTests {
-    /// Moves by (dx, dy) in [count] parts, one every 8 ms.
+    /// Moves by (dx, dy) in [count] parts, one every 8 ms, and then lets the rest of the way be made.
     private func swipe(_ s: inout Swipe, _ dx: Double, _ dy: Double, count: Int = 20, from start: Double = 100, every: Double = 0.008) -> [Swipe.Output] {
-        (0..<count).flatMap { s.move(dx / Double(count), dy / Double(count), at: start + Double($0) * every) }
+        var outputs: [Swipe.Output] = [], now = start
+        for _ in 0..<count { outputs += s.move(dx / Double(count), dy / Double(count), at: now); now += every }
+        while s.isBusy, now < start + 60 { outputs += s.tick(at: now); now += Swipe.pause }
+        rest = now - start - Double(count) * every
+        return outputs
     }
+    /// How long the TV went on after the finger.
+    private nonisolated(unsafe) static var last = 0.0
+    private var rest: Double { get { Self.last } nonmutating set { Self.last = newValue } }
 
     @Test func aShortSwipeIsOneStep() {
         for (dx, dy, direction) in [(40.0, 5.0, Direction.right), (-40, 5, .left), (5, 40, .down), (-5, -40, .up)] {
@@ -123,14 +130,16 @@ import FakeTV
 
     @Test func aLongSwipeIsSeveralStepsInOneDirection() {
         var s = Swipe()
-        let steps = swipe(&s, 260, 60, count: 60)
-        #expect(steps.count >= 4 && steps.count <= 6)
-        #expect(Set(steps.map { "\($0)" }).count == 1)
+        let steps = swipe(&s, 260, 90, count: 60)
+        #expect(steps.count >= 5 && steps.count <= 7)
+        #expect(steps.allSatisfy { $0 == .step(.right) }, "a crooked swipe stays straight")
+        #expect(swipe(&s, 0, 100, from: 100.6).first == .step(.down), "but a corner is a corner")
     }
 
     @Test func aFlickDoesNotRunAway() {
         var s = Swipe()
-        #expect(swipe(&s, 3000, 0, count: 20).count <= 3)
+        #expect(swipe(&s, 3000, 0, count: 20).count <= 6)
+        #expect(rest < 0.15)
     }
 
     @Test func smallMovesFarApartDoNotAddUp() {
@@ -138,22 +147,57 @@ import FakeTV
         #expect(swipe(&s, 100, 0, count: 10, every: 0.5) == [])
     }
 
-    @Test func pointerHoldsTheArrowWhileTheFingerIsQuick() {
-        var s = Swipe(style: .pointer)
-        #expect(swipe(&s, 200, 0) == [.step(.right), .hold([.right])], "a small step at once, then quickly on")
-        #expect(s.rest(at: 100.2) == [])
-        #expect(s.rest(at: 100.3) == [.hold([])])
-        #expect(s.rest(at: 100.4) == [])
-        #expect(swipe(&s, -150, 150, from: 101).last == .hold([.left, .down]))
-        s.style = .steps
-        #expect(swipe(&s, 40, 0, from: 101.2).first == .hold([]), "nothing stays pressed when the app changes")
+    private func distance(_ outputs: [Swipe.Output], _ on: Direction, _ back: Direction) -> Double {
+        outputs.reduce(0) { $0 + ($1 == .step(on) ? Swipe.press : $1 == .step(back) ? -Swipe.press : 0) }
     }
 
-    @Test func pointerMovesInSmallStepsWhenTheFingerIsSlow() {
+    @Test func thePointerGoesExactlyAsFarAsTheFinger() {
+        for (dx, dy) in [(200.0, 100.0), (-300, 40), (30, -200), (-9, -9), (62, 0)] {
+            for every in [0.004, 0.008, 0.016] { // a quick, a normal and a slow finger
+                var s = Swipe(style: .pointer)
+                let outputs = swipe(&s, dx, dy, count: 40, every: every)
+                #expect(abs(distance(outputs, .right, .left) - dx) <= Swipe.press * 0.71)
+                #expect(abs(distance(outputs, .down, .up) - dy) <= Swipe.press * 0.71)
+                #expect(rest < 0.2)
+            }
+        }
+    }
+
+    @Test func thePointerFollowsAtOnceAndStraight() {
         var s = Swipe(style: .pointer)
-        let steps = swipe(&s, 60, 0, count: 60, every: 0.016)
-        #expect(steps.count == 5)
-        #expect(steps.allSatisfy { $0 == .step(.right) })
+        #expect(s.move(6, 0, at: 100) == [.step(.right)], "without waiting")
+        s = Swipe(style: .pointer)
+        var x = 0.0, y = 0.0
+        for output in swipe(&s, 200, 200) {
+            x += distance([output], .right, .left)
+            y += distance([output], .down, .up)
+            #expect(abs(x - y) <= 14)
+        }
+    }
+
+    @Test func turningBackCountsAtOnce() {
+        var s = Swipe(style: .pointer)
+        for i in 0..<10 { _ = s.move(60, 0, at: 100 + Double(i) * 0.008) }
+        #expect(s.move(-8, 0, at: 100.1) == [.step(.left)])
+    }
+
+    @Test func pushingAtTheEdgeScrolls() {
+        var s = Swipe(style: .pointer)
+        let outputs = swipe(&s, 0, 700, count: 200)
+        let holds = outputs.filter { if case .hold = $0 { true } else { false } }
+        #expect(holds == [.hold([.down]), .hold([])], "held once, and let go when the finger rests")
+        #expect(outputs.last == .hold([]))
+        #expect(swipe(&s, 0, -50, from: 103).allSatisfy { $0 == .step(.up) })
+    }
+
+    @Test func nothingStaysPressedWhenTheAppChanges() {
+        var s = Swipe(style: .pointer)
+        for i in 0..<100 { _ = s.move(0, 10, at: 100 + Double(i) * 0.016) }
+        #expect(s.isBusy)
+        s.style = .steps
+        #expect(s.isBusy)
+        #expect(s.tick(at: 101.601) == [.hold([])])
+        #expect(!s.isBusy)
     }
 }
 
@@ -172,7 +216,5 @@ extension Data {
         let tv = try FakeTV(name: name)
         let address = try #require(await Discovery.find(name))
         #expect(address.port == tv.port && (address.host.contains(":") || !address.host.contains("%")))
-        let mac = try Identity.stored(in: FileManager.default.temporaryDirectory.appending(path: name))
-        try await Pairing.start(with: address, identity: mac, name: "Mac").cancel()
     }
 }
