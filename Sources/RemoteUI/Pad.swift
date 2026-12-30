@@ -15,7 +15,6 @@ final class PadGestures {
     private var lastShown = (direction: Direction.up, time: 0.0)
     /// How far the finger has slipped since the trackpad was pressed.
     private var slip: Double?
-    var reversesUpDown = false
     /// Told about the arrows, to show them.
     var onMove: ((Direction) -> Void)?
 
@@ -32,7 +31,7 @@ final class PadGestures {
             guard slipped > 16 else { return }
         }
         swipe.style = Self.pointerApps.contains(session.app) ? .pointer : .steps
-        send(swipe.move(dx, reversesUpDown ? -dy : dy, at: now))
+        send(swipe.move(dx, dy, at: now))
         guard ticking == nil, swipe.isBusy else { return }
         ticking = Task { [weak self] in
             while (try? await Task.sleep(for: .seconds(Swipe.pause))) != nil, let self {
@@ -144,7 +143,7 @@ final class PadView: NSView {
         // "Natural" scrolling follows the fingers; otherwise it is the other way round.
         let sign = event.isDirectionInvertedFromDevice ? 1.0 : -1.0
         let scale = event.hasPreciseScrollingDeltas ? 1.0 : 30.0 // A mouse wheel counts lines.
-        model.gestures.move(event.scrollingDeltaX * sign * scale, event.scrollingDeltaY * sign * scale)
+        model.gestures.move(event.scrollingDeltaX * sign * scale, event.scrollingDeltaY * sign * scale * (model.reversesUpDown ? -1 : 1))
     }
 
     // The whole trackpad

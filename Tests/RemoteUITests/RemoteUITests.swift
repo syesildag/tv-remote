@@ -392,11 +392,11 @@ final class TestPanel: Panel {
         try await Task.sleep(for: .milliseconds(300))
         pad.scrollWheel(with: scroll(40, 0, phase: 1))
         try await until { self.log.count == 3 }
-        #expect(log == ["up short", "down short", "right short"], "left and right stay as they are")
+        #expect(log == ["down short", "down short", "right short"], "one finger is like a mouse; two fingers are reversed, but not left and right")
         tap(126)
         try await until { self.log.count == 4 }
         #expect(log.last == "up short", "the arrow keys too")
-        #expect(try Model(folder: folder, settings: settings).gestures.reversesUpDown, "remembered")
+        #expect(try Model(folder: folder, settings: settings).reversesUpDown, "remembered")
     }
 
     @Test func thePointerInSalonFollowsTheFinger() async throws {
