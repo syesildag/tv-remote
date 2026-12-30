@@ -112,12 +112,14 @@ import FakeTV
         var outputs: [Swipe.Output] = [], now = start
         for _ in 0..<count { outputs += s.move(dx / Double(count), dy / Double(count), at: now); now += every }
         while s.isBusy, now < start + 60 { outputs += s.tick(at: now); now += Swipe.pause }
-        rest = now - start - Double(count) * every
+        clock.rest = now - start - Double(count) * every
         return outputs
     }
     /// How long the TV went on after the finger.
-    private nonisolated(unsafe) static var last = 0.0
-    private var rest: Double { get { Self.last } nonmutating set { Self.last = newValue } }
+    private final class Clock { var rest = 0.0 }
+    /// Every test has its own, because they run at the same time.
+    private let clock = Clock()
+    private var rest: Double { clock.rest }
 
     @Test func aShortSwipeIsOneStep() {
         for (dx, dy, direction) in [(40.0, 5.0, Direction.right), (-40, 5, .left), (5, 40, .down), (-5, -40, .up)] {
@@ -172,6 +174,22 @@ import FakeTV
             x += distance([output], .right, .left)
             y += distance([output], .down, .up)
             #expect(abs(x - y) <= 14)
+        }
+    }
+
+    @Test func salonGetsTheExactWay() {
+        for (dx, dy) in [(200.0, 100.0), (-300, 41), (30, -200), (-9, -9), (3, 0), (0, 900)] {
+            for every in [0.004, 0.008, 0.016] {
+                var s = Swipe(style: .nudges)
+                var x = 0.0, y = 0.0
+                for output in swipe(&s, dx, dy, count: 60, every: every) {
+                    guard case .nudge(let direction, let wide) = output else { Issue.record("only nudges"); continue }
+                    let way = wide ? Swipe.wide : Swipe.small
+                    switch direction { case .up: y -= way; case .down: y += way; case .left: x -= way; case .right: x += way }
+                }
+                #expect(abs(x - dx) <= 1.5 && abs(y - dy) <= 1.5, "\(dx),\(dy) became \(x),\(y)")
+                #expect(rest < 0.12, "\(dx),\(dy) every \(every): \(rest)")
+            }
         }
     }
 

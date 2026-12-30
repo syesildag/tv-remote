@@ -8,6 +8,8 @@ public enum Key: Int, Sendable, CaseIterable {
     case enter = 66, delete = 67, menu = 82
     case playPause = 85, next = 87, previous = 88, rewind = 89, forward = 90
     case mute = 164, settings = 176
+    /// F1 to F8. Salon takes them for small and wide movements of a pointer; no TV remote has them.
+    case nudgeUp = 131, nudgeDown, nudgeLeft, nudgeRight, wideUp, wideDown, wideLeft, wideRight
 }
 
 public enum Press: Int, Sendable { case down = 1, up = 2, short = 3 }

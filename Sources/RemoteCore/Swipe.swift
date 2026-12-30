@@ -10,6 +10,14 @@ public enum Direction: Sendable, CaseIterable {
         case .right: .right
         }
     }
+    public func nudge(wide: Bool) -> Key {
+        switch self {
+        case .up: wide ? .wideUp : .nudgeUp
+        case .down: wide ? .wideDown : .nudgeDown
+        case .left: wide ? .wideLeft : .nudgeLeft
+        case .right: wide ? .wideRight : .nudgeRight
+        }
+    }
 }
 
 /// Turns finger movements into arrow keys, because a TV remote has no mouse.
@@ -20,10 +28,13 @@ public struct Swipe: Sendable {
         /// Apps with a pointer. One short press moves it by a fixed distance, so a distance of the finger becomes a number of
         /// presses. That is exact, whatever the network does; a held arrow would start slowly and stop too late.
         case pointer
+        /// Salon understands small and wide movements. It knows its pointer, the edges and its menus, so nothing is guessed here.
+        case nudges
     }
 
     public enum Output: Equatable, Sendable {
         case step(Direction)
+        case nudge(Direction, wide: Bool)
         /// Exactly these arrows are held down now.
         case hold(Set<Direction>)
     }
@@ -45,6 +56,7 @@ public struct Swipe: Sendable {
     private static let width = 960.0, height = 540.0
     /// How far Salon's pointer moves with one press, on a screen of 960 × 540. TV Bro is similar.
     static let press = 7.0
+    static let small = 2.0, wide = 16.0
     /// Often enough to look smooth. A Xiaomi TV kept up with 240 presses a second; this sends 180 at most.
     public static let pause = 0.0165
     static let stillAfter = 0.08
@@ -52,7 +64,10 @@ public struct Swipe: Sendable {
     public init(style: Style = .steps) { self.style = style }
 
     /// `tick` has something to do.
-    public var isBusy: Bool { !held.isEmpty || (style == .pointer ? max(abs(dx), abs(dy)) >= Self.press * 0.7 : wantsStep) }
+    public var isBusy: Bool {
+        let far = max(abs(dx), abs(dy))
+        return !held.isEmpty || (style == .steps ? wantsStep : far >= (style == .pointer ? Self.press : Self.small) * 0.7)
+    }
 
     /// Fingers were put down: what is left of the last movement does not count.
     public mutating func begin() { dx = 0; dy = 0; axis = nil; speed = 0 }
@@ -65,10 +80,10 @@ public struct Swipe: Sendable {
         speed = gap > 0.1 ? 0 : speed * 0.7 + quick * 0.3
         lastMove = now
         // Turning back counts at once. Less than one press is only the rounding, which has to stay.
-        if mx * dx < 0, abs(dx) > Self.press { dx = 0 }
-        if my * dy < 0, abs(dy) > Self.press { dy = 0 }
+        if mx * dx < 0, abs(dx) > (style == .nudges ? Self.small : Self.press) { dx = 0 }
+        if my * dy < 0, abs(dy) > (style == .nudges ? Self.small : Self.press) { dy = 0 }
         // More than this would still be moving long after the finger.
-        let limit = style == .pointer ? 420.0 : 60.0
+        let limit = style == .steps ? 60.0 : 420.0
         dx = min(max(dx + mx, -limit), limit)
         dy = min(max(dy + my, -limit), limit)
         return tick(at: now)
@@ -76,9 +91,13 @@ public struct Swipe: Sendable {
 
     /// To be called again and again while `isBusy`.
     public mutating func tick(at now: Double) -> [Output] {
-        if style == .steps, !held.isEmpty { return letGo() } // The app has changed.
-        guard now - lastStep >= (style == .pointer ? Self.pause * 0.9 : 0.055) else { return [] }
-        return style == .pointer ? point(at: now) : steps(at: now)
+        if style != .pointer, !held.isEmpty { return letGo() } // The app has changed.
+        guard now - lastStep >= (style == .steps ? 0.055 : Self.pause * 0.9) else { return [] }
+        return switch style {
+        case .steps: steps(at: now)
+        case .pointer: point(at: now)
+        case .nudges: nudges(at: now)
+        }
     }
 
     /// The fingers are gone. The rest of the way is still made, but nothing stays pressed.
@@ -116,6 +135,20 @@ public struct Swipe: Sendable {
         }
         lastStep = now
         return [.step(direction)]
+    }
+
+    // Salon
+
+    private mutating func nudges(at now: Double) -> [Output] {
+        var outputs: [Output] = []
+        while outputs.count < 3, max(abs(dx), abs(dy)) >= Self.small * 0.7 {
+            let across = abs(dx) > abs(dy), far = across ? dx : dy
+            let wide = abs(far) >= Self.wide, one = (wide ? Self.wide : Self.small) * (far > 0 ? 1 : -1)
+            if across { dx -= one } else { dy -= one }
+            outputs.append(.nudge(across ? (one > 0 ? .right : .left) : (one > 0 ? .down : .up), wide: wide))
+        }
+        if !outputs.isEmpty { lastStep = now }
+        return outputs
     }
 
     // Pointer

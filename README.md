@@ -11,7 +11,7 @@ Control an Android TV or Google TV from your Mac, with the keyboard and the trac
 
 ## Install
 
-1. Download `salon-remote-1.1.1.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
+1. Download `salon-remote-1.2.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
 2. Open it. macOS will refuse the first time, because the app is not registered with Apple (that needs a paid account).
    Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 3. Allow access to the **local network** when macOS asks. Without it the app cannot reach the TV.
@@ -46,6 +46,8 @@ The shortcuts in the panel open web pages or apps. For an app, write `app:` and 
 - Up and down feel the wrong way round with two fingers? Choose **Reverse up and down with two fingers** in the **…** menu.
 
 The remote control service of Android TV knows keys, not a mouse, so movements become arrow keys. In browsers with their own pointer, such as [Salon](https://github.com/syesildag/tv-browser) and TV Bro, you steer that pointer: it goes as far as your finger does. Keep pushing at the edge to scroll.
+
+**Salon has to be version 1.1 or later.** With Salon 1.0 the trackpad does nothing; the arrow keys still work.
 
 ## Limits
 

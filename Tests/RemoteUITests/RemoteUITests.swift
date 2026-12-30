@@ -407,10 +407,12 @@ final class TestPanel: Panel {
             _ = pad.take(mouse(.mouseMoved, 14, 7))
             try await Task.sleep(for: .milliseconds(5))
         }
-        try await until { self.log.count >= 60 }
+        func way(_ small: String, _ wide: String) -> Int {
+            log.reduce(0) { $0 + ($1 == "\(small) short" ? 2 : $1 == "\(wide) short" ? 16 : 0) }
+        }
+        try await until { way("nudgeRight", "wideRight") >= 280 && way("nudgeDown", "wideDown") >= 140 }
         try await Task.sleep(for: .milliseconds(100))
-        #expect(log.filter { $0 == "right short" }.count == 40)
-        #expect(log.filter { $0 == "down short" }.count == 20)
+        #expect(way("nudgeRight", "wideRight") == 280 && way("nudgeDown", "wideDown") == 140)
     }
 
     @Test func aClickDoesNotMoveThePointer() async throws {
@@ -420,9 +422,9 @@ final class TestPanel: Panel {
         _ = pad.take(mouse(.leftMouseDown))
         _ = pad.take(mouse(.leftMouseDragged, 5, 6)) // The finger slips.
         _ = pad.take(mouse(.leftMouseUp))
-        _ = pad.take(mouse(.mouseMoved, 7, 0))
+        _ = pad.take(mouse(.mouseMoved, 16, 0))
         try await until { self.log.count >= 2 }
-        #expect(log == ["ok short", "right short"])
+        #expect(log == ["ok short", "wideRight short"])
     }
 
     @Test func typing() async throws {

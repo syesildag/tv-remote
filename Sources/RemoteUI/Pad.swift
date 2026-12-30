@@ -5,8 +5,8 @@ import SwiftUI
 /// Sends finger movements to the TV as arrow keys.
 @MainActor
 final class PadGestures {
-    /// Apps that show a pointer, which the arrow keys move.
-    private static let pointerApps: Set = ["fr.salon.tv", "fr.salon.tv.debug", "com.phlox.tvwebbrowser"]
+    /// Apps that show a pointer.
+    private static let styles: [String: Swipe.Style] = ["fr.salon.tv": .nudges, "fr.salon.tv.debug": .nudges, "com.phlox.tvwebbrowser": .pointer]
 
     private let session: Session
     private var swipe = Swipe()
@@ -30,7 +30,7 @@ final class PadGestures {
             slip = slipped + abs(dx) + abs(dy)
             guard slipped > 16 else { return }
         }
-        swipe.style = Self.pointerApps.contains(session.app) ? .pointer : .steps
+        swipe.style = Self.styles[session.app] ?? .steps
         send(swipe.move(dx, dy, at: now))
         guard ticking == nil, swipe.isBusy else { return }
         ticking = Task { [weak self] in
@@ -61,6 +61,9 @@ final class PadGestures {
             switch output {
             case .step(let direction):
                 session.press(direction.key)
+                show(direction)
+            case .nudge(let direction, let wide):
+                session.press(direction.nudge(wide: wide))
                 show(direction)
             case .hold(let now):
                 for direction in held.subtracting(now) { session.release(direction.key) }

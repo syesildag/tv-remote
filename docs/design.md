@@ -19,7 +19,9 @@ Not goals: screen mirroring, sending files, voice, Apple TV, a mouse pointer in 
 | ADB (debugging) | Can move a real pointer | Debugging has to stay on, which opens the TV to the network |
 | Our own app on the TV | Anything is possible | One more thing to install, only for some TVs |
 
-As the protocol has no mouse, the trackpad becomes arrow keys. In apps that have a pointer which the arrow keys move (Salon, TV Bro), the distance of the finger becomes a number of short presses, because each press moves the pointer by the same distance. That is exact, whatever the network does. An arrow is held only at the edge, to scroll. (Measured on a Xiaomi TV: no press was lost at 240 a second, and a movement of 300 ended at 308; the first version, which held the arrow, ended at 100.) Everywhere else, every bit of the way is one step.
+As the protocol has no mouse, the trackpad becomes arrow keys. Salon (1.1 or later) gets its own keys for the trackpad: F1 to F4 move the pointer 2 dp up, down, left or right, and F5 to F8 move it 16 dp. No TV remote has these keys, so Salon knows that a finger moves: it goes exactly that far, does not jump to a button nearby, and turns the way into calm single steps in its menus. (Arrow presses made the pointer erratic there: on a page full of buttons, the pointer jumped backward up to 34 times in one swipe; with the new keys, never.)
+
+In TV Bro, whose pointer only knows the arrow keys, the distance of the finger becomes a number of short presses, because each press moves the pointer by the same distance. That is exact, whatever the network does. An arrow is held only at the edge, to scroll. (Measured on a Xiaomi TV: no press was lost at 240 a second, and a movement of 300 ended at 308; the first version, which held the arrow, ended at 100.) Everywhere else, every bit of the way is one step.
 
 ## Parts
 
