@@ -1,0 +1,13 @@
+.build/
+dist/
+.DS_Store
+# Pairing keys never leave this Mac
+*.pem
+*.der
+# The earlier terminal remote, kept only on this Mac
+.venv/
+__pycache__/
+/tv_remote.py
+/tv-remote.command
+/tv-screenshot.command
+/screenshots/
