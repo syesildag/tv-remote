@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 import FakeTV
 @testable import RemoteCore
@@ -247,6 +248,57 @@ import FakeTV
         _ = try await link.next(within: 2)
         await #expect(throws: LinkError.silent) { try await link.next(within: 0.2) }
     }
+
+    /// A TV does not ping while it gets keys. A finger that moves for a long time must not look like a TV that is gone.
+    @Test func usingTheTVDoesNotEndTheConnection() async throws {
+        let tv = try FakeTV()
+        tv.accept(mac)
+        tv.ping(after: 0.3)
+        let session = Session(identity: mac, find: { _ in nil })
+        session.patience = 1
+        var seen: [Session.Status] = []
+        session.onStatus = { [unowned session] in seen.append(session.status) }
+        session.connect(to: SavedTV(name: "t", address: tv.address, service: nil, pin: tv.fingerprint))
+        try await until { session.status == .connected && !session.app.isEmpty }
+        tv.clearLog()
+        let end = ContinuousClock.now + .seconds(3)
+        var sent = 0
+        while ContinuousClock.now < end {
+            session.press(.nudgeRight)
+            sent += 1
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try await until { tv.log.count >= sent }
+        #expect(tv.log == Array(repeating: "nudgeRight short", count: sent), "every key has arrived, and there was no ping to answer")
+        try await until { tv.log.contains("pong") }
+        try await Task.sleep(for: .seconds(1.5)) // Without keys the pings keep it alive.
+        #expect(seen == [.connecting, .connected])
+    }
+
+    /// Keys put off the end, but when they stop, a TV that is gone is still noticed.
+    @Test func aTVThatIsGoneIsNoticedAfterTheLastKey() async throws {
+        let tv = try FakeTV()
+        tv.accept(mac)
+        tv.stopPings()
+        let session = Session(identity: mac, find: { _ in nil })
+        session.patience = 1
+        session.connect(to: SavedTV(name: "t", address: tv.address, service: nil, pin: tv.fingerprint))
+        try await until { session.status == .connected && !session.app.isEmpty }
+        for _ in 0..<15 {
+            session.press(.nudgeRight)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(session.status == .connected)
+        let last = ContinuousClock.now
+        try await until { session.status == .failed(.silent) }
+        let waited = last.duration(to: .now)
+        #expect(waited > .seconds(0.7) && waited < .seconds(3), "\(waited)")
+    }
+}
+
+@Test func aTVThatVanishesHasNotHungUp() {
+    for code in [POSIXErrorCode.ETIMEDOUT, .EHOSTUNREACH, .EHOSTDOWN] { #expect(Link.isGone(.posix(code))) }
+    for code in [POSIXErrorCode.ECONNRESET, .EPIPE, .ENOTCONN, .ECANCELED] { #expect(!Link.isGone(.posix(code))) }
 }
 
 struct TookTooLong: Error {}

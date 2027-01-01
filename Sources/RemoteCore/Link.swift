@@ -55,6 +55,8 @@ final class Link: Sendable {
         var opening: CheckedContinuation<Void, any Error>?
         var isOpen = false
         var heard = false
+        /// When the last message went to the TV.
+        var sent = DispatchTime(uptimeNanoseconds: 0)
         var certificate: Data?
         var changed = false
     }
@@ -101,6 +103,9 @@ final class Link: Sendable {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
+        // While we send, no ping tells that the TV is there (see `next`), but its network has to confirm what it gets.
+        // At least this many seconds; as macOS tries again more and more slowly, it may take some more.
+        tcp.connectionDropTime = 10
         let parameters = NWParameters(tls: tls, tcp: tcp)
         parameters.preferNoProxies = true
         connection = NWConnection(
@@ -143,12 +148,18 @@ final class Link: Sendable {
 
     private func reason(_ error: NWError) -> LinkError {
         let (isOpen, heard, changed) = state.withLock { ($0.isOpen, $0.heard, $0.changed) }
+        if isOpen, Self.isGone(error) { return .silent }
         if changed { return .changed }
         if case .tls = error { return .refused }
         if connection.currentPath?.unsatisfiedReason == .localNetworkDenied { return .notAllowed }
         if !isOpen { return .unreachable }
         // A TV that does not know our certificate says so only after the connection has opened.
         return heard ? .closed : .refused
+    }
+
+    /// The TV has not hung up, it just does not confirm any more what it gets.
+    static func isGone(_ error: NWError) -> Bool {
+        [.posix(.ETIMEDOUT), .posix(.EHOSTUNREACH), .posix(.EHOSTDOWN)].contains(error)
     }
 
     private func receive() {
@@ -180,6 +191,9 @@ final class Link: Sendable {
     }
 
     /// The next message. Only one caller at a time.
+    ///
+    /// Ends the connection when nothing has come for this many seconds, and nothing was sent either: a TV only pings while it
+    /// hears nothing from us. With a finger on the trackpad it may say nothing for minutes, and is still there.
     func next(within seconds: Double) async throws -> Data {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiting in
@@ -194,11 +208,7 @@ final class Link: Sendable {
                 switch now {
                 case .message(let message): waiting.resume(returning: message)
                 case .end(let error): waiting.resume(throwing: error)
-                case .wait(let id):
-                    queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
-                        guard let self, state.withLockUnchecked({ $0.reader?.id == id }) else { return }
-                        finish(.silent)
-                    }
+                case .wait(let id): expect(id, within: seconds, from: .now())
                 }
             }
         } onCancel: {
@@ -206,7 +216,15 @@ final class Link: Sendable {
         }
     }
 
+    private func expect(_ id: Int, within seconds: Double, from start: DispatchTime) {
+        queue.asyncAfter(deadline: start + seconds) { [weak self] in
+            guard let self, let sent = state.withLockUnchecked({ $0.reader?.id == id ? $0.sent : nil }) else { return }
+            if sent > start { expect(id, within: seconds, from: sent) } else { finish(.silent) }
+        }
+    }
+
     func send(_ message: Data) {
+        state.withLock { $0.sent = .now() }
         connection.send(content: MessageFramer.frame(message), completion: .contentProcessed { [weak self] error in
             if let self, let error { finish(reason(error)) }
         })

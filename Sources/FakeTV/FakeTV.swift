@@ -13,6 +13,7 @@ public final class FakeTV: Sendable {
         var log: [String] = []
         var remotes: [NWConnection] = []
         var pings = true
+        var pingsAfter = 5.0
         var tellsApp = true
     }
 
@@ -93,6 +94,8 @@ public final class FakeTV: Sendable {
     public func accept(_ identity: Identity) { _ = state.withLock { $0.paired.insert(identity.certificate) } }
     public func forgetEverybody() { state.withLock { $0.paired = [] } }
     public func stopPings() { state.withLock { $0.pings = false } }
+    /// Like a real TV, it only pings a remote that it has not heard for this many seconds. For connections from now on.
+    public func ping(after seconds: Double) { state.withLock { $0.pingsAfter = seconds } }
     /// New connections do not hear which app is open.
     public func hideApp() { state.withLock { $0.tellsApp = false } }
     public func dropConnections() {
@@ -202,15 +205,17 @@ public final class FakeTV: Sendable {
     }
 
     private func serveRemote(_ connection: NWConnection) {
-        state.withLockUnchecked { $0.remotes.append(connection) }
+        let pingsAfter = state.withLockUnchecked { $0.remotes.append(connection); return $0.pingsAfter }
+        let heard = OSAllocatedUnfairLock(initialState: DispatchTime.now())
         connection.stateUpdateHandler = { [weak self] in
             if case .ready = $0 {
                 self?.send { $0.message(1) { $0.int(1, 639); $0.message(2) { $0.string(1, "Fake TV"); $0.string(2, "Maker") } } }
-                self?.ping(connection)
+                self?.ping(connection, after: pingsAfter, heard)
             }
         }
         connection.start(queue: queue)
         read(connection) { [self] data in
+            heard.withLock { $0 = .now() }
             guard let m = try? ProtoReader(data) else { return write("bad data") }
             if m.has(1) { send { $0.message(2) { _ in } } }
             else if m.has(2) {
@@ -232,9 +237,16 @@ public final class FakeTV: Sendable {
         print(line)
     }
 
-    private func ping(_ connection: NWConnection) {
+    /// Measured on a Xiaomi TV: a ping every 5 seconds while the remote is quiet, and none at all while it sends keys.
+    private func ping(_ connection: NWConnection, after seconds: Double, _ heard: OSAllocatedUnfairLock<DispatchTime>) {
         guard state.withLock({ $0.pings }), connection.state == .ready else { return }
-        send { $0.message(8) { $0.int(1, 5) } }
-        queue.asyncAfter(deadline: .now() + 5) { [weak self] in self?.ping(connection) }
+        var next = heard.withLock { $0 } + seconds
+        if next <= .now() {
+            var w = ProtoWriter()
+            w.message(8) { $0.int(1, 5) }
+            connection.send(content: MessageFramer.frame(w.data), completion: .idempotent)
+            next = .now() + seconds
+        }
+        queue.asyncAfter(deadline: next) { [weak self] in self?.ping(connection, after: seconds, heard) }
     }
 }

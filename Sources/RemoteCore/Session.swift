@@ -61,6 +61,8 @@ public final class Session {
     @ObservationIgnored private let monitor = NWPathMonitor()
     /// After a longer time without a connection, the user may have moved on.
     @ObservationIgnored public var shortGap = Duration.seconds(5)
+    /// After this many seconds without a message in either direction, the TV counts as gone.
+    @ObservationIgnored var patience = 16.0
 
     /// [find] looks up the present address of a TV by its name on the network.
     public init(identity: Identity, find: @escaping @Sendable (String) async -> Address? = Discovery.find) {
@@ -109,8 +111,8 @@ public final class Session {
                 guard !Task.isCancelled else { return link.close() }
                 self.link = link
                 defer { link.close() }
-                while true { // The TV sends a ping every five seconds.
-                    let message = try await link.next(within: 16)
+                while true { // The TV sends a ping every five seconds, but only while it hears nothing from us.
+                    let message = try await link.next(within: patience)
                     guard !Task.isCancelled else { return }
                     if try receive(Incoming(message)) { wait = 1 }
                 }

@@ -281,7 +281,7 @@ final class TestPanel: Panel {
         panel.pretendsToBeKey = true
         for _ in 0..<2 {
             try await loseTheTrackpad()
-            try await until { self.model.hasTrackpad }
+            try await until { self.model.hasTrackpad && self.pointer.count == 3 } // The new touchpad has to be in the window first.
             #expect(pointer == ["take", "give back", "take"])
             tap(35, "p")
             #expect(!model.hasTrackpad)
