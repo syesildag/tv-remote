@@ -1,0 +1,64 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Debug SalonRemote",
+            "target": "SalonRemote",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug SalonRemote"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Release SalonRemote",
+            "target": "SalonRemote",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release SalonRemote"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Debug panel-shots",
+            "target": "panel-shots",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug panel-shots"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Release panel-shots",
+            "target": "panel-shots",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release panel-shots"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Debug fake-tv",
+            "target": "fake-tv",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug fake-tv"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tv-remote}",
+            "name": "Release fake-tv",
+            "target": "fake-tv",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release fake-tv"
+        }
+    ]
+}
