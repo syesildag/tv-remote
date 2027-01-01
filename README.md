@@ -11,7 +11,7 @@ Control an Android TV or Google TV from your Mac, with the keyboard and the trac
 
 ## Install
 
-1. Download `salon-remote-1.2.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
+1. Download `salon-remote-1.2.1.dmg` from the [releases](../../releases), open it, and drag **Salon Remote** to **Applications**.
 2. Open it. macOS will refuse the first time, because the app is not registered with Apple (that needs a paid account).
    Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 3. Allow access to the **local network** when macOS asks. Without it the app cannot reach the TV.
