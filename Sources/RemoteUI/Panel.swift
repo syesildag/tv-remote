@@ -49,7 +49,9 @@ public class Panel: NSPanel, NSWindowDelegate {
             return
         case .keyDown, .keyUp: if model.handle(event, isEditing: isEditing) { return }
         // While Command is down, macOS does not tell when other keys are let go.
-        case .flagsChanged where event.modifierFlags.contains(.command): model.presser.releaseAll()
+        case .flagsChanged where event.modifierFlags.contains(.command):
+            model.presser.releaseAll()
+            model.useTrackpad(false) // Also when it is about to come back after a gap.
         default: break
         }
         super.sendEvent(event)

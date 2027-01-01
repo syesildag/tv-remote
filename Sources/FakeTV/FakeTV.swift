@@ -13,6 +13,7 @@ public final class FakeTV: Sendable {
         var log: [String] = []
         var remotes: [NWConnection] = []
         var pings = true
+        var tellsApp = true
     }
 
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
@@ -92,6 +93,8 @@ public final class FakeTV: Sendable {
     public func accept(_ identity: Identity) { _ = state.withLock { $0.paired.insert(identity.certificate) } }
     public func forgetEverybody() { state.withLock { $0.paired = [] } }
     public func stopPings() { state.withLock { $0.pings = false } }
+    /// New connections do not hear which app is open.
+    public func hideApp() { state.withLock { $0.tellsApp = false } }
     public func dropConnections() {
         for c in state.withLockUnchecked({ s in defer { s.remotes = [] }; return s.remotes }) { c.cancel() }
     }
@@ -213,7 +216,7 @@ public final class FakeTV: Sendable {
             else if m.has(2) {
                 set(volume: 30)
                 set(on: true)
-                show(app: "com.google.android.tvlauncher")
+                if state.withLock({ $0.tellsApp }) { show(app: "com.google.android.tvlauncher") }
             } else if m.has(9) { write("pong") }
             else if let k = try? m.message(10) {
                 let press = ["?", "down", "up", "short"][min(3, max(0, k.int(2)))]

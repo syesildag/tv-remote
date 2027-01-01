@@ -30,7 +30,7 @@ final class PadGestures {
             slip = slipped + abs(dx) + abs(dy)
             guard slipped > 16 else { return }
         }
-        swipe.style = Self.styles[session.app] ?? .steps
+        swipe.style = Self.styles[session.likelyApp] ?? .steps
         send(swipe.move(dx, dy, at: now))
         guard ticking == nil, swipe.isBusy else { return }
         ticking = Task { [weak self] in

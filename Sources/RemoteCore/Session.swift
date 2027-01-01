@@ -31,6 +31,8 @@ public final class Session {
     public private(set) var status = Status.off { didSet { if status != oldValue { onStatus?() } } }
     public private(set) var isOn = false
     public private(set) var app = ""
+    /// The app. After a short gap, and until the TV tells, the one from before the gap.
+    public var likelyApp: String { app.isEmpty ? appBefore : app }
     public private(set) var volume: Volume?
     /// The text field that is open on the TV.
     public private(set) var field: TextField?
@@ -53,7 +55,12 @@ public final class Session {
     /// The field that the user has left, until the next key could have opened it again.
     @ObservationIgnored private var leftField: TextField?
     @ObservationIgnored private var held: Set<Key> = []
+    /// What was open when the connection was lost, and when that was.
+    private var appBefore = ""
+    @ObservationIgnored private var lostAt: ContinuousClock.Instant?
     @ObservationIgnored private let monitor = NWPathMonitor()
+    /// After a longer time without a connection, the user may have moved on.
+    @ObservationIgnored public var shortGap = Duration.seconds(5)
 
     /// [find] looks up the present address of a TV by its name on the network.
     public init(identity: Identity, find: @escaping @Sendable (String) async -> Address? = Discovery.find) {
@@ -81,6 +88,7 @@ public final class Session {
         work?.cancel()
         work = nil
         lost()
+        appBefore = ""
         tv = nil
         status = .off
     }
@@ -139,6 +147,7 @@ public final class Session {
         held = []
         leftField = nil
         show(nil)
+        if status == .connected { appBefore = likelyApp; lostAt = .now }
         app = ""
         volume = nil
         isOn = false
@@ -167,12 +176,15 @@ public final class Session {
         case .ping(let value): link?.send(Outgoing.pong(value))
         case .started(let on):
             isOn = on
+            if let lostAt, lostAt.duration(to: .now) > shortGap { appBefore = "" }
+            lostAt = nil
             status = .connected
             return true
         case .volume(let new): volume = new
         case .app(let package, let counter, let field):
             if package != app { leftField = nil; show(nil) }
             app = package
+            appBefore = ""
             self.counter = counter
             fieldCounter = field?.counter ?? 0
         case .keyboard(let field):

@@ -47,6 +47,8 @@ public final class Model {
     var text = ""
     /// The whole trackpad belongs to the TV.
     private(set) var hasTrackpad = false
+    /// When a lost connection took the trackpad from the TV. Nil if the user did not want it there any more.
+    @ObservationIgnored private var trackpadLost: ContinuousClock.Instant?
     /// Set by the touchpad. Not left to SwiftUI, which stops drawing when the panel is closed.
     @ObservationIgnored var onTrackpad: ((Bool) -> Void)?
     @ObservationIgnored var pointer = Pointer()
@@ -79,7 +81,7 @@ public final class Model {
             guard let self, let i = tvs.firstIndex(where: { $0.id == tv.id }) else { return }
             tvs[i] = tv
         }
-        session.onStatus = { [weak self] in self?.checkTrackpad() }
+        session.onStatus = { [weak self] in self?.statusChanged() }
         // The TV shows a text field: the keyboard of the Mac is ready for it.
         session.onField = { [weak self] in
             guard let self else { return }
@@ -273,6 +275,7 @@ public final class Model {
 
     /// Only while the touchpad is there and the TV listens. Otherwise the Mac would lose its pointer for nothing.
     func useTrackpad(_ on: Bool) {
+        if !on { trackpadLost = nil }
         let on = on && session.status == .connected && screen == .remote && !showsArrows
         guard on != hasTrackpad else { return }
         hasTrackpad = on
@@ -280,6 +283,20 @@ public final class Model {
     }
 
     private func checkTrackpad() { useTrackpad(hasTrackpad) }
+
+    /// Without a connection the Mac has its pointer. After a short gap the TV gets the trackpad back, so that the finger can go on.
+    private func statusChanged() {
+        switch session.status {
+        case .connected:
+            if let lost = trackpadLost, lost.duration(to: .now) <= session.shortGap { useTrackpad(true) }
+            trackpadLost = nil
+        case .failed:
+            guard hasTrackpad else { break }
+            useTrackpad(false)
+            trackpadLost = .now
+        case .off, .connecting: useTrackpad(false) // The user has chosen a TV, or the Mac has slept.
+        }
+    }
 
     /// A link opens on the TV; other text waits in the box, so that it can be checked first.
     func paste(_ pasted: String) {

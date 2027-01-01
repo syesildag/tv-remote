@@ -74,6 +74,33 @@ import FakeTV
         #expect(tv.log.filter { $0 != "pong" } == ["ok short"])
     }
 
+    @Test func remembersTheAppOverAShortGap() async throws {
+        let tv = try FakeTV()
+        let session = try await connected(tv)
+        tv.show(app: "fr.salon.tv")
+        try await until { session.app == "fr.salon.tv" }
+        tv.hideApp()
+        tv.dropConnections()
+        try await until { session.status != .connected }
+        #expect(session.app.isEmpty && session.likelyApp == "fr.salon.tv")
+        try await until { session.status == .connected }
+        #expect(session.app.isEmpty && session.likelyApp == "fr.salon.tv", "until the TV tells")
+        tv.show(app: "other")
+        try await until { session.app == "other" }
+        #expect(session.likelyApp == "other")
+
+        session.shortGap = .zero
+        tv.dropConnections()
+        try await until { session.status != .connected }
+        try await until { session.status == .connected }
+        #expect(session.likelyApp.isEmpty, "after a long gap it may be any app")
+
+        tv.show(app: "other")
+        try await until { session.app == "other" }
+        session.disconnect()
+        #expect(session.likelyApp.isEmpty, "the next TV has its own apps")
+    }
+
     @Test func nonsenseFromTheTVEndsOnlyTheConnection() async throws {
         let tv = try FakeTV()
         let session = try await connected(tv)

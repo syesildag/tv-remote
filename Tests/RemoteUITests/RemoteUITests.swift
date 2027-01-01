@@ -265,6 +265,68 @@ final class TestPanel: Panel {
         #expect(!model.hasTrackpad && pointer == ["take", "give back", "take", "give back"])
     }
 
+    /// Takes the trackpad and loses the connection.
+    private func loseTheTrackpad() async throws {
+        try await until { self.model.session.status == .connected }
+        _ = try await pad()
+        pointer = []
+        tap(35, "p")
+        #expect(model.hasTrackpad)
+        tv.dropConnections()
+        try await until { self.model.session.status != .connected }
+        #expect(!model.hasTrackpad && pointer == ["take", "give back"], "the Mac has its pointer in the meantime")
+    }
+
+    @Test func theTrackpadComesBackAfterAShortGap() async throws {
+        panel.pretendsToBeKey = true
+        for _ in 0..<2 {
+            try await loseTheTrackpad()
+            try await until { self.model.hasTrackpad }
+            #expect(pointer == ["take", "give back", "take"])
+            tap(35, "p")
+            #expect(!model.hasTrackpad)
+        }
+    }
+
+    @Test func theTrackpadDoesNotComeBackAgainstTheUser() async throws {
+        panel.pretendsToBeKey = true
+        for stop in [
+            { self.panel.sendEvent(self.command(true)) }, { self.model.showsArrows = true }, { self.model.screen = .help },
+            { self.panel.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification)) }, { self.model.session.reconnect() },
+        ] {
+            try await loseTheTrackpad()
+            stop()
+            model.showsArrows = false
+            model.screen = .remote
+            try await until { self.model.session.status == .connected }
+            _ = try await pad()
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(!model.hasTrackpad && pointer == ["take", "give back"])
+        }
+    }
+
+    @Test func theTrackpadDoesNotComeBackAfterALongGap() async throws {
+        panel.pretendsToBeKey = true
+        model.session.shortGap = .zero
+        try await loseTheTrackpad()
+        try await until { self.model.session.status == .connected }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!model.hasTrackpad && pointer == ["take", "give back"])
+    }
+
+    @Test func salonIsNotForgottenInAShortGap() async throws {
+        panel.pretendsToBeKey = true
+        tv.show(app: "fr.salon.tv")
+        try await until { self.model.session.app == "fr.salon.tv" }
+        tv.hideApp()
+        try await loseTheTrackpad()
+        try await until { self.model.session.status == .connected }
+        tv.clearLog()
+        model.gestures.move(40, 0)
+        try await until { !self.log.isEmpty }
+        #expect(log.allSatisfy { $0.hasPrefix("nudge") || $0.hasPrefix("wide") }, "\(log)")
+    }
+
     @Test func theTrackpadIsTakenFromTheArrows() async throws {
         panel.pretendsToBeKey = true
         model.showsArrows = true
